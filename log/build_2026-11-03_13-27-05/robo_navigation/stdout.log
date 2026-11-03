@@ -1,0 +1,20 @@
+running develop
+running egg_info
+writing robo_navigation.egg-info/PKG-INFO
+writing dependency_links to robo_navigation.egg-info/dependency_links.txt
+writing entry points to robo_navigation.egg-info/entry_points.txt
+writing requirements to robo_navigation.egg-info/requires.txt
+writing top-level names to robo_navigation.egg-info/top_level.txt
+reading manifest file 'robo_navigation.egg-info/SOURCES.txt'
+writing manifest file 'robo_navigation.egg-info/SOURCES.txt'
+running build_ext
+Creating /home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/python3.10/site-packages/robo-navigation.egg-link (link to .)
+Installing navigation_node script to /home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/robo_navigation
+Installing sensor_monitor script to /home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/robo_navigation
+
+Installed /home/gabrielaalecio/ros2_ws/build/robo_navigation
+running symlink_data
+symbolically linking /home/gabrielaalecio/ros2_ws/build/robo_navigation/resource/robo_navigation -> /home/gabrielaalecio/ros2_ws/install/robo_navigation/share/ament_index/resource_index/packages
+symbolically linking /home/gabrielaalecio/ros2_ws/build/robo_navigation/package.xml -> /home/gabrielaalecio/ros2_ws/install/robo_navigation/share/robo_navigation
+symbolically linking /home/gabrielaalecio/ros2_ws/build/robo_navigation/launch/navigation.launch.py -> /home/gabrielaalecio/ros2_ws/install/robo_navigation/share/robo_navigation/launch
+symbolically linking /home/gabrielaalecio/ros2_ws/build/robo_navigation/config/navigation_params.yaml -> /home/gabrielaalecio/ros2_ws/install/robo_navigation/share/robo_navigation/config

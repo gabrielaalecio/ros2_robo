@@ -1,0 +1,27 @@
+navigation_node:
+  ros__parameters:
+    gps_topic: "/navsat"
+    imu_topic: "/imu"
+    cmd_vel_topic: "/model/robo/cmd_vel"
+
+    waypoints: [0.0, 0.0, 0.0, 5.0, 5.0, 5.0]
+
+    enable_motion: true
+
+    cruise_speed: 0.25
+    min_speed: 0.08
+
+    lookahead_distance: 1.0
+    goal_tolerance: 0.35
+
+    imu_yaw_offset: 0.0
+    max_yaw_rate: 0.55
+
+    obstacle_stop_distance: 0.35
+    obstacle_trigger_distance: 0.90
+    obstacle_turn_rate: 0.35
+
+    gps_max_speed: 2.0
+    gps_jump_tolerance: 1.0
+
+    control_rate: 10.0

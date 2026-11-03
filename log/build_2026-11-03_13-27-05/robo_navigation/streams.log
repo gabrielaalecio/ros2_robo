@@ -1,0 +1,22 @@
+[1.427s] Invoking command in '/home/gabrielaalecio/ros2_ws/build/robo_navigation': PYTHONPATH=/home/gabrielaalecio/ros2_ws/build/robo_navigation/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/python3.10/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py develop --editable --build-directory /home/gabrielaalecio/ros2_ws/build/robo_navigation/build --no-deps symlink_data --force
+[1.910s] running develop
+[2.169s] running egg_info
+[2.169s] writing robo_navigation.egg-info/PKG-INFO
+[2.170s] writing dependency_links to robo_navigation.egg-info/dependency_links.txt
+[2.170s] writing entry points to robo_navigation.egg-info/entry_points.txt
+[2.170s] writing requirements to robo_navigation.egg-info/requires.txt
+[2.170s] writing top-level names to robo_navigation.egg-info/top_level.txt
+[2.172s] reading manifest file 'robo_navigation.egg-info/SOURCES.txt'
+[2.173s] writing manifest file 'robo_navigation.egg-info/SOURCES.txt'
+[2.175s] running build_ext
+[2.175s] Creating /home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/python3.10/site-packages/robo-navigation.egg-link (link to .)
+[2.176s] Installing navigation_node script to /home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/robo_navigation
+[2.176s] Installing sensor_monitor script to /home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/robo_navigation
+[2.177s] 
+[2.177s] Installed /home/gabrielaalecio/ros2_ws/build/robo_navigation
+[2.177s] running symlink_data
+[2.179s] symbolically linking /home/gabrielaalecio/ros2_ws/build/robo_navigation/resource/robo_navigation -> /home/gabrielaalecio/ros2_ws/install/robo_navigation/share/ament_index/resource_index/packages
+[2.180s] symbolically linking /home/gabrielaalecio/ros2_ws/build/robo_navigation/package.xml -> /home/gabrielaalecio/ros2_ws/install/robo_navigation/share/robo_navigation
+[2.180s] symbolically linking /home/gabrielaalecio/ros2_ws/build/robo_navigation/launch/navigation.launch.py -> /home/gabrielaalecio/ros2_ws/install/robo_navigation/share/robo_navigation/launch
+[2.180s] symbolically linking /home/gabrielaalecio/ros2_ws/build/robo_navigation/config/navigation_params.yaml -> /home/gabrielaalecio/ros2_ws/install/robo_navigation/share/robo_navigation/config
+[2.237s] Invoked command in '/home/gabrielaalecio/ros2_ws/build/robo_navigation' returned '0': PYTHONPATH=/home/gabrielaalecio/ros2_ws/build/robo_navigation/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/python3.10/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py develop --editable --build-directory /home/gabrielaalecio/ros2_ws/build/robo_navigation/build --no-deps symlink_data --force

@@ -1,0 +1,27 @@
+[1.052s] Invoking command in '/home/gabrielaalecio/ros2_ws/src/robo_navigation': PYTHONPATH=/home/gabrielaalecio/ros2_ws/build/robo_navigation/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/python3.10/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py egg_info --egg-base ../../build/robo_navigation build --build-base /home/gabrielaalecio/ros2_ws/build/robo_navigation/build install --record /home/gabrielaalecio/ros2_ws/build/robo_navigation/install.log --install-scripts $base/lib/robo_navigation --single-version-externally-managed install_data
+[1.414s] running egg_info
+[1.417s] writing ../../build/robo_navigation/robo_navigation.egg-info/PKG-INFO
+[1.417s] writing dependency_links to ../../build/robo_navigation/robo_navigation.egg-info/dependency_links.txt
+[1.417s] writing entry points to ../../build/robo_navigation/robo_navigation.egg-info/entry_points.txt
+[1.417s] writing requirements to ../../build/robo_navigation/robo_navigation.egg-info/requires.txt
+[1.418s] writing top-level names to ../../build/robo_navigation/robo_navigation.egg-info/top_level.txt
+[1.420s] reading manifest file '../../build/robo_navigation/robo_navigation.egg-info/SOURCES.txt'
+[1.422s] writing manifest file '../../build/robo_navigation/robo_navigation.egg-info/SOURCES.txt'
+[1.422s] running build
+[1.422s] running build_py
+[1.422s] copying robo_navigation/navigation_node.py -> /home/gabrielaalecio/ros2_ws/build/robo_navigation/build/lib/robo_navigation
+[1.422s] running install
+[1.423s] running install_lib
+[1.424s] copying /home/gabrielaalecio/ros2_ws/build/robo_navigation/build/lib/robo_navigation/navigation_node.py -> /home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/python3.10/site-packages/robo_navigation
+[1.425s] byte-compiling /home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/python3.10/site-packages/robo_navigation/navigation_node.py to navigation_node.cpython-310.pyc
+[1.430s] byte-compiling /home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/python3.10/site-packages/robo_navigation/__init__.py to __init__.cpython-310.pyc
+[1.430s] byte-compiling /home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/python3.10/site-packages/robo_navigation/sensor_monitor.py to sensor_monitor.cpython-310.pyc
+[1.431s] running install_data
+[1.431s] running install_egg_info
+[1.434s] removing '/home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/python3.10/site-packages/robo_navigation-0.1.0-py3.10.egg-info' (and everything under it)
+[1.434s] Copying ../../build/robo_navigation/robo_navigation.egg-info to /home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/python3.10/site-packages/robo_navigation-0.1.0-py3.10.egg-info
+[1.437s] running install_scripts
+[1.465s] Installing navigation_node script to /home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/robo_navigation
+[1.466s] Installing sensor_monitor script to /home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/robo_navigation
+[1.466s] writing list of installed files to '/home/gabrielaalecio/ros2_ws/build/robo_navigation/install.log'
+[1.511s] Invoked command in '/home/gabrielaalecio/ros2_ws/src/robo_navigation' returned '0': PYTHONPATH=/home/gabrielaalecio/ros2_ws/build/robo_navigation/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/python3.10/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py egg_info --egg-base ../../build/robo_navigation build --build-base /home/gabrielaalecio/ros2_ws/build/robo_navigation/build install --record /home/gabrielaalecio/ros2_ws/build/robo_navigation/install.log --install-scripts $base/lib/robo_navigation --single-version-externally-managed install_data

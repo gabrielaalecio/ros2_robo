@@ -1,0 +1,37 @@
+running egg_info
+creating ../../build/robo_navigation/robo_navigation.egg-info
+writing ../../build/robo_navigation/robo_navigation.egg-info/PKG-INFO
+writing dependency_links to ../../build/robo_navigation/robo_navigation.egg-info/dependency_links.txt
+writing entry points to ../../build/robo_navigation/robo_navigation.egg-info/entry_points.txt
+writing requirements to ../../build/robo_navigation/robo_navigation.egg-info/requires.txt
+writing top-level names to ../../build/robo_navigation/robo_navigation.egg-info/top_level.txt
+writing manifest file '../../build/robo_navigation/robo_navigation.egg-info/SOURCES.txt'
+reading manifest file '../../build/robo_navigation/robo_navigation.egg-info/SOURCES.txt'
+writing manifest file '../../build/robo_navigation/robo_navigation.egg-info/SOURCES.txt'
+running build
+running build_py
+creating /home/gabrielaalecio/ros2_ws/build/robo_navigation/build
+creating /home/gabrielaalecio/ros2_ws/build/robo_navigation/build/lib
+creating /home/gabrielaalecio/ros2_ws/build/robo_navigation/build/lib/robo_navigation
+copying robo_navigation/__init__.py -> /home/gabrielaalecio/ros2_ws/build/robo_navigation/build/lib/robo_navigation
+copying robo_navigation/sensor_monitor.py -> /home/gabrielaalecio/ros2_ws/build/robo_navigation/build/lib/robo_navigation
+running install
+running install_lib
+creating /home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/python3.10/site-packages/robo_navigation
+copying /home/gabrielaalecio/ros2_ws/build/robo_navigation/build/lib/robo_navigation/__init__.py -> /home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/python3.10/site-packages/robo_navigation
+copying /home/gabrielaalecio/ros2_ws/build/robo_navigation/build/lib/robo_navigation/sensor_monitor.py -> /home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/python3.10/site-packages/robo_navigation
+byte-compiling /home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/python3.10/site-packages/robo_navigation/__init__.py to __init__.cpython-310.pyc
+byte-compiling /home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/python3.10/site-packages/robo_navigation/sensor_monitor.py to sensor_monitor.cpython-310.pyc
+running install_data
+creating /home/gabrielaalecio/ros2_ws/install/robo_navigation/share/ament_index
+creating /home/gabrielaalecio/ros2_ws/install/robo_navigation/share/ament_index/resource_index
+creating /home/gabrielaalecio/ros2_ws/install/robo_navigation/share/ament_index/resource_index/packages
+copying resource/robo_navigation -> /home/gabrielaalecio/ros2_ws/install/robo_navigation/share/ament_index/resource_index/packages
+copying package.xml -> /home/gabrielaalecio/ros2_ws/install/robo_navigation/share/robo_navigation
+creating /home/gabrielaalecio/ros2_ws/install/robo_navigation/share/robo_navigation/launch
+copying launch/navigation.launch.py -> /home/gabrielaalecio/ros2_ws/install/robo_navigation/share/robo_navigation/launch
+running install_egg_info
+Copying ../../build/robo_navigation/robo_navigation.egg-info to /home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/python3.10/site-packages/robo_navigation-0.0.1-py3.10.egg-info
+running install_scripts
+Installing sensor_monitor script to /home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/robo_navigation
+writing list of installed files to '/home/gabrielaalecio/ros2_ws/build/robo_navigation/install.log'

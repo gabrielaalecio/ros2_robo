@@ -1,0 +1,1 @@
+/home/gabrielaalecio/ros2_ws/src/robo_navigation/launch/navigation.launch.py
