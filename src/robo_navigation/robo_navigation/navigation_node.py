@@ -78,7 +78,7 @@ class NavigationNode(Node):
 
         self.declare_parameter(
             'waypoints',
-            [0.0, 0.0, 0.0, 5.0, 5.0, 5.0]
+            [0.0, 0.0, 0.0, 5.0]
         )
 
         self.declare_parameter('enable_motion', True)
@@ -285,7 +285,6 @@ class NavigationNode(Node):
         # =====================================================
 
         self.scans = {
-            'front': None,
             'front_left': None,
             'front_right': None,
             'left': None,
