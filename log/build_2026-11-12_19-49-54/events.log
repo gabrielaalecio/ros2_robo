@@ -1,0 +1,61 @@
+[0.000000] (-) TimerEvent: {}
+[0.003247] (robo_navigation) JobQueued: {'identifier': 'robo_navigation', 'dependencies': OrderedDict()}
+[0.003431] (robo_navigation) JobStarted: {'identifier': 'robo_navigation'}
+[0.099985] (-) TimerEvent: {}
+[0.200897] (-) TimerEvent: {}
+[0.301889] (-) TimerEvent: {}
+[0.402606] (-) TimerEvent: {}
+[0.503386] (-) TimerEvent: {}
+[0.605973] (-) TimerEvent: {}
+[0.706892] (-) TimerEvent: {}
+[0.807679] (-) TimerEvent: {}
+[0.908855] (-) TimerEvent: {}
+[1.010259] (-) TimerEvent: {}
+[1.113291] (-) TimerEvent: {}
+[1.216050] (-) TimerEvent: {}
+[1.317428] (-) TimerEvent: {}
+[1.420350] (-) TimerEvent: {}
+[1.522887] (-) TimerEvent: {}
+[1.623413] (-) TimerEvent: {}
+[1.724865] (-) TimerEvent: {}
+[1.826558] (-) TimerEvent: {}
+[1.927829] (-) TimerEvent: {}
+[2.029202] (-) TimerEvent: {}
+[2.132366] (-) TimerEvent: {}
+[2.233407] (-) TimerEvent: {}
+[2.336081] (-) TimerEvent: {}
+[2.438428] (-) TimerEvent: {}
+[2.538936] (-) TimerEvent: {}
+[2.639221] (robo_navigation) Command: {'cmd': ['/usr/bin/python3', '-W', 'ignore:setup.py install is deprecated', '-W', 'ignore:easy_install command is deprecated', 'setup.py', 'develop', '--editable', '--build-directory', '/home/gabrielaalecio/ros2_ws/build/robo_navigation/build', '--no-deps', 'symlink_data'], 'cwd': '/home/gabrielaalecio/ros2_ws/build/robo_navigation', 'env': {'LESSOPEN': '| /usr/bin/lesspipe %s', 'USER': 'gabrielaalecio', 'LC_TIME': 'pt_BR.UTF-8', 'XDG_SESSION_TYPE': 'wayland', 'SHLVL': '1', 'LD_LIBRARY_PATH': '/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/x86_64-linux-gnu:/opt/ros/humble/lib', 'HOME': '/home/gabrielaalecio', 'OLDPWD': '/home/gabrielaalecio', 'DESKTOP_SESSION': 'ubuntu', 'ROS_PYTHON_VERSION': '3', 'GNOME_SHELL_SESSION_MODE': 'ubuntu', 'GTK_MODULES': 'gail:atk-bridge', 'LC_MONETARY': 'pt_BR.UTF-8', 'LC_CTYPE': 'pt_BR.UTF-8', 'SYSTEMD_EXEC_PID': '60737', 'DBUS_SESSION_BUS_ADDRESS': 'unix:path=/run/user/1002/bus', 'COLORTERM': 'truecolor', 'IM_CONFIG_PHASE': '1', 'WAYLAND_DISPLAY': 'wayland-0', 'COLCON_PREFIX_PATH': '/home/gabrielaalecio/ros2_ws/install', 'ROS_DISTRO': 'humble', 'LOGNAME': 'gabrielaalecio', '_': '/usr/bin/colcon', 'ROS_VERSION': '2', 'XDG_SESSION_CLASS': 'user', 'USERNAME': 'gabrielaalecio', 'TERM': 'xterm-256color', 'GNOME_DESKTOP_SESSION_ID': 'this-is-deprecated', 'ROS_LOCALHOST_ONLY': '0', 'PATH': '/opt/ros/humble/bin:/home/gabrielaalecio/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin:/snap/bin', 'SESSION_MANAGER': 'local/brainros:@/tmp/.ICE-unix/60718,unix/brainros:/tmp/.ICE-unix/60718', 'XDG_MENU_PREFIX': 'gnome-', 'LC_ADDRESS': 'pt_BR.UTF-8', 'GNOME_TERMINAL_SCREEN': '/org/gnome/Terminal/screen/eb982cc6_6000_4443_a3d8_75d606f56381', 'GNOME_SETUP_DISPLAY': ':3', 'XDG_RUNTIME_DIR': '/run/user/1002', 'DISPLAY': ':2', 'LANG': 'en_US.UTF-8', 'XDG_CURRENT_DESKTOP': 'ubuntu:GNOME', 'LC_TELEPHONE': 'pt_BR.UTF-8', 'XMODIFIERS': '@im=ibus', 'XDG_SESSION_DESKTOP': 'ubuntu', 'XAUTHORITY': '/run/user/1002/.mutter-Xwaylandauth.YTWVY3', 'LS_COLORS': 'rs=0:di=01;34:ln=01;36:mh=00:pi=40;33:so=01;35:do=01;35:bd=40;33;01:cd=40;33;01:or=40;31;01:mi=00:su=37;41:sg=30;43:ca=30;41:tw=30;42:ow=34;42:st=37;44:ex=01;32:*.tar=01;31:*.tgz=01;31:*.arc=01;31:*.arj=01;31:*.taz=01;31:*.lha=01;31:*.lz4=01;31:*.lzh=01;31:*.lzma=01;31:*.tlz=01;31:*.txz=01;31:*.tzo=01;31:*.t7z=01;31:*.zip=01;31:*.z=01;31:*.dz=01;31:*.gz=01;31:*.lrz=01;31:*.lz=01;31:*.lzo=01;31:*.xz=01;31:*.zst=01;31:*.tzst=01;31:*.bz2=01;31:*.bz=01;31:*.tbz=01;31:*.tbz2=01;31:*.tz=01;31:*.deb=01;31:*.rpm=01;31:*.jar=01;31:*.war=01;31:*.ear=01;31:*.sar=01;31:*.rar=01;31:*.alz=01;31:*.ace=01;31:*.zoo=01;31:*.cpio=01;31:*.7z=01;31:*.rz=01;31:*.cab=01;31:*.wim=01;31:*.swm=01;31:*.dwm=01;31:*.esd=01;31:*.jpg=01;35:*.jpeg=01;35:*.mjpg=01;35:*.mjpeg=01;35:*.gif=01;35:*.bmp=01;35:*.pbm=01;35:*.pgm=01;35:*.ppm=01;35:*.tga=01;35:*.xbm=01;35:*.xpm=01;35:*.tif=01;35:*.tiff=01;35:*.png=01;35:*.svg=01;35:*.svgz=01;35:*.mng=01;35:*.pcx=01;35:*.mov=01;35:*.mpg=01;35:*.mpeg=01;35:*.m2v=01;35:*.mkv=01;35:*.webm=01;35:*.webp=01;35:*.ogm=01;35:*.mp4=01;35:*.m4v=01;35:*.mp4v=01;35:*.vob=01;35:*.qt=01;35:*.nuv=01;35:*.wmv=01;35:*.asf=01;35:*.rm=01;35:*.rmvb=01;35:*.flc=01;35:*.avi=01;35:*.fli=01;35:*.flv=01;35:*.gl=01;35:*.dl=01;35:*.xcf=01;35:*.xwd=01;35:*.yuv=01;35:*.cgm=01;35:*.emf=01;35:*.ogv=01;35:*.ogx=01;35:*.aac=00;36:*.au=00;36:*.flac=00;36:*.m4a=00;36:*.mid=00;36:*.midi=00;36:*.mka=00;36:*.mp3=00;36:*.mpc=00;36:*.ogg=00;36:*.ra=00;36:*.wav=00;36:*.oga=00;36:*.opus=00;36:*.spx=00;36:*.xspf=00;36:', 'GNOME_TERMINAL_SERVICE': ':1.485', 'SSH_AGENT_LAUNCHER': 'gnome-keyring', 'SSH_AUTH_SOCK': '/run/user/1002/keyring/ssh', 'AMENT_PREFIX_PATH': '/home/gabrielaalecio/ros2_ws/install/robo_navigation:/opt/ros/humble', 'SHELL': '/bin/bash', 'LC_NAME': 'pt_BR.UTF-8', 'QT_ACCESSIBILITY': '1', 'GDMSESSION': 'ubuntu', 'LESSCLOSE': '/usr/bin/lesspipe %s %s', 'LC_MEASUREMENT': 'pt_BR.UTF-8', 'LC_IDENTIFICATION': 'pt_BR.UTF-8', 'QT_IM_MODULE': 'ibus', 'PWD': '/home/gabrielaalecio/ros2_ws/build/robo_navigation', 'LC_ALL': 'en_US.UTF-8', 'XDG_CONFIG_DIRS': '/etc/xdg/xdg-ubuntu:/etc/xdg', 'XDG_DATA_DIRS': '/usr/share/ubuntu:/home/gabrielaalecio/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share/:/usr/share/:/var/lib/snapd/desktop', 'PYTHONPATH': '/home/gabrielaalecio/ros2_ws/build/robo_navigation/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/python3.10/site-packages:/home/gabrielaalecio/ros2_ws/build/robo_navigation:/home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/python3.10/site-packages:/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages', 'LC_NUMERIC': 'pt_BR.UTF-8', 'LC_PAPER': 'pt_BR.UTF-8', 'COLCON': '1', 'VTE_VERSION': '6800'}, 'shell': False}
+[2.645834] (-) TimerEvent: {}
+[2.748897] (-) TimerEvent: {}
+[2.849853] (-) TimerEvent: {}
+[2.951694] (-) TimerEvent: {}
+[3.053527] (-) TimerEvent: {}
+[3.155830] (-) TimerEvent: {}
+[3.256350] (-) TimerEvent: {}
+[3.281958] (robo_navigation) StdoutLine: {'line': b'running develop\n'}
+[3.357825] (-) TimerEvent: {}
+[3.458458] (-) TimerEvent: {}
+[3.559096] (-) TimerEvent: {}
+[3.661116] (-) TimerEvent: {}
+[3.705785] (robo_navigation) StdoutLine: {'line': b'running egg_info\n'}
+[3.706876] (robo_navigation) StdoutLine: {'line': b'writing robo_navigation.egg-info/PKG-INFO\n'}
+[3.708308] (robo_navigation) StdoutLine: {'line': b'writing dependency_links to robo_navigation.egg-info/dependency_links.txt\n'}
+[3.709958] (robo_navigation) StdoutLine: {'line': b'writing entry points to robo_navigation.egg-info/entry_points.txt\n'}
+[3.711194] (robo_navigation) StdoutLine: {'line': b'writing requirements to robo_navigation.egg-info/requires.txt\n'}
+[3.712299] (robo_navigation) StdoutLine: {'line': b'writing top-level names to robo_navigation.egg-info/top_level.txt\n'}
+[3.717867] (robo_navigation) StdoutLine: {'line': b"reading manifest file 'robo_navigation.egg-info/SOURCES.txt'\n"}
+[3.718939] (robo_navigation) StdoutLine: {'line': b"writing manifest file 'robo_navigation.egg-info/SOURCES.txt'\n"}
+[3.722119] (robo_navigation) StdoutLine: {'line': b'running build_ext\n'}
+[3.723277] (robo_navigation) StdoutLine: {'line': b'Creating /home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/python3.10/site-packages/robo-navigation.egg-link (link to .)\n'}
+[3.728214] (robo_navigation) StdoutLine: {'line': b'Installing navigation_node script to /home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/robo_navigation\n'}
+[3.729000] (robo_navigation) StdoutLine: {'line': b'Installing sensor_monitor script to /home/gabrielaalecio/ros2_ws/install/robo_navigation/lib/robo_navigation\n'}
+[3.730740] (robo_navigation) StdoutLine: {'line': b'\n'}
+[3.731316] (robo_navigation) StdoutLine: {'line': b'Installed /home/gabrielaalecio/ros2_ws/build/robo_navigation\n'}
+[3.732227] (robo_navigation) StdoutLine: {'line': b'running symlink_data\n'}
+[3.763023] (-) TimerEvent: {}
+[3.867827] (robo_navigation) CommandEnded: {'returncode': 0}
+[3.868934] (-) TimerEvent: {}
+[3.911140] (robo_navigation) JobEnded: {'identifier': 'robo_navigation', 'rc': 0}
+[3.913221] (-) EventReactorShutdown: {}
