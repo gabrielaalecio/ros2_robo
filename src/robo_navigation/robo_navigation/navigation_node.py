@@ -78,7 +78,7 @@ class NavigationNode(Node):
 
         self.declare_parameter(
             'waypoints',
-            [0.0, 0.0, 0.0, 5.0]
+            [0.0, 0.0, -10.0, 0.0]
         )
 
         self.declare_parameter('enable_motion', True)
@@ -292,7 +292,6 @@ class NavigationNode(Node):
         }
 
         self.scan_topics = {
-            'front': '/us_frente_centro',
             'front_left': '/us_frente_esq',
             'front_right': '/us_frente_dir',
             'left': '/us_lado_esq',
@@ -661,7 +660,6 @@ class NavigationNode(Node):
             return None
 
         nearest_front = min(
-            self.scans['front'],
             self.scans['front_left'],
             self.scans['front_right']
         )
