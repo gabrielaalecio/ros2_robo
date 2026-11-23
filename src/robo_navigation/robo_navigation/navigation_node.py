@@ -1,4 +1,3 @@
-
 import math
 
 import rclpy
@@ -10,18 +9,14 @@ from geometry_msgs.msg import Twist
 
 
 def wrap_angle(angle):
-    """Mantém o ângulo no intervalo [-pi, pi]."""
+    """Mantem o angulo no intervalo [-pi, pi]."""
     return math.atan2(math.sin(angle), math.cos(angle))
 
 
 def haversine_local_xy(lat, lon, lat0, lon0):
     """
-    Converte latitude e longitude para coordenadas ENU locais.
-
-    x = leste
-    y = norte
-
-    Retorna coordenadas em metros.
+    Converte latitude/longitude para coordenadas ENU locais (metros).
+    x = leste, y = norte.
     """
     radius = 6371000.0
 
@@ -33,27 +28,115 @@ def haversine_local_xy(lat, lon, lat0, lon0):
 
     a = (
         math.sin(dp / 2.0) ** 2
-        + math.cos(p1)
-        * math.cos(p2)
-        * math.sin(dl / 2.0) ** 2
+        + math.cos(p1) * math.cos(p2) * math.sin(dl / 2.0) ** 2
     )
 
-    distance = 2.0 * radius * math.asin(
-        min(1.0, math.sqrt(a))
-    )
+    distance = 2.0 * radius * math.asin(min(1.0, math.sqrt(a)))
 
     bearing = math.atan2(
         math.sin(dl) * math.cos(p2),
         math.cos(p1) * math.sin(p2)
-        - math.sin(p1)
-        * math.cos(p2)
-        * math.cos(dl)
+        - math.sin(p1) * math.cos(p2) * math.cos(dl)
     )
 
-    x = distance * math.sin(bearing)
-    y = distance * math.cos(bearing)
+    return distance * math.sin(bearing), distance * math.cos(bearing)
 
-    return x, y
+
+def achievable_yaw_rate(v, w, wheelbase, max_steer):
+    """
+    Taxa de guinada que o robo Ackermann realmente consegue executar
+    para o comando (v, w). Com v pequeno e w grande a direcao satura
+    e a guinada real fica bem menor que a comandada.
+    """
+    if abs(v) < 1e-3:
+        return 0.0
+
+    steer = math.atan(wheelbase * w / v)
+    steer = max(-max_steer, min(max_steer, steer))
+
+    return v * math.tan(steer) / wheelbase
+
+
+class HeadingEstimator:
+    """
+    Estima o rumo (yaw ENU) sem IMU, usando so o GPS.
+
+    1. Partida: o rumo e desconhecido. O robo anda reto ate o GPS
+       deslocar 'bootstrap_distance'; o rumo inicial e a direcao do
+       deslocamento.
+    2. Predicao: entre leituras o rumo e integrado a partir do comando
+       (limitado pela geometria Ackermann).
+    3. Correcao: a cada 'baseline' metros percorridos, a direcao do
+       deslocamento (course over ground) corrige o rumo previsto.
+       A corda de um arco aponta para o rumo do ponto medio, por isso
+       soma-se metade da guinada acumulada no trecho.
+    """
+
+    def __init__(self, wheelbase, max_steer, baseline, gain,
+                 bootstrap_distance):
+        self.wheelbase = wheelbase
+        self.max_steer = max_steer
+        self.baseline = baseline
+        self.gain = gain
+        self.bootstrap_distance = bootstrap_distance
+
+        self.heading = None
+        self.anchor = None
+        self.delta = 0.0      # guinada acumulada desde a ancora
+        self.lin_int = 0.0    # integral de v desde a ancora (sinal = re/frente)
+
+    def predict(self, v, w, dt):
+        self.lin_int += v * dt
+
+        if self.heading is None:
+            return
+
+        rate = achievable_yaw_rate(v, w, self.wheelbase, self.max_steer)
+        self.heading = wrap_angle(self.heading + rate * dt)
+        self.delta += rate * dt
+
+    def update_position(self, x, y):
+        if self.anchor is None:
+            self._reset_anchor(x, y)
+            return
+
+        dx = x - self.anchor[0]
+        dy = y - self.anchor[1]
+        dist = math.hypot(dx, dy)
+
+        needed = (
+            self.bootstrap_distance
+            if self.heading is None
+            else self.baseline
+        )
+
+        if dist < needed:
+            return
+
+        course = math.atan2(dy, dx)
+
+        # Se o trecho foi percorrido de re, a frente aponta ao contrario.
+        if self.lin_int < 0.0:
+            course = wrap_angle(course + math.pi)
+
+        if self.heading is None:
+            self.heading = course
+        else:
+            measured = wrap_angle(course + 0.5 * self.delta)
+            self.heading = wrap_angle(
+                self.heading + self.gain * wrap_angle(measured - self.heading)
+            )
+
+        self._reset_anchor(x, y)
+
+    def restart(self, x, y):
+        # Reinicia a medicao de deslocamento a partir daqui.
+        self._reset_anchor(x, y)
+
+    def _reset_anchor(self, x, y):
+        self.anchor = (x, y)
+        self.delta = 0.0
+        self.lin_int = 0.0
 
 
 class NavigationNode(Node):
@@ -62,131 +145,101 @@ class NavigationNode(Node):
         super().__init__('navigation_node')
 
         # =====================================================
-        # PARÂMETROS
+        # PARAMETROS
         # =====================================================
 
         self.declare_parameter('gps_topic', '/navsat')
         self.declare_parameter('imu_topic', '/imu')
+        self.declare_parameter('cmd_vel_topic', '/model/robo/cmd_vel')
 
-        self.declare_parameter(
-            'cmd_vel_topic',
-            '/model/robo/cmd_vel'
-        )
-
-        # Waypoints representados em uma lista plana:
-        # (0,0), (0,5), (5,5)
-
-        self.declare_parameter(
-            'waypoints',
-            [0.0, 0.0, -10.0, 0.0]
-        )
+        # Lista plana: (0,0), (0,5), (5,5)
+        self.declare_parameter('waypoints', [0.0, 0.0, 0.0, 5.0])
 
         self.declare_parameter('enable_motion', True)
 
         self.declare_parameter('cruise_speed', 0.25)
         self.declare_parameter('min_speed', 0.08)
+        self.declare_parameter('lookahead_distance', 1.0)
+        self.declare_parameter('goal_tolerance', 0.35)
+        self.declare_parameter('max_yaw_rate', 0.55)
 
-        self.declare_parameter(
-            'lookahead_distance',
-            1.0
-        )
+        # ---- Rumo (heading) ----
+        # false = sem IMU: rumo estimado pelo GPS (ver HeadingEstimator).
+        self.declare_parameter('use_imu', False)
+        self.declare_parameter('imu_yaw_offset', 0.0)
+        self.declare_parameter('heading_bootstrap_distance', 0.6)
+        self.declare_parameter('heading_baseline', 0.4)
+        self.declare_parameter('heading_gain', 0.6)
 
-        self.declare_parameter(
-            'goal_tolerance',
-            0.35
-        )
+        # Geometria Ackermann (usada para prever a guinada real).
+        self.declare_parameter('wheelbase', 1.03)
+        self.declare_parameter('max_steer_angle', 0.5)
 
-        self.declare_parameter(
-            'imu_yaw_offset',
-            0.0
-        )
+        # ---- Obstaculos / Dist-Bug ----
+        self.declare_parameter('obstacle_stop_distance', 0.35)
+        self.declare_parameter('obstacle_trigger_distance', 1.80)
+        self.declare_parameter('obstacle_turn_rate', 0.35)
 
-        self.declare_parameter(
-            'max_yaw_rate',
-            0.55
-        )
+        # Dist-Bug: so abandona o contorno se o caminho livre ate o
+        # destino reduzir a distancia minima em pelo menos este valor.
+        self.declare_parameter('dist_bug_step', 0.20)
 
-        self.declare_parameter(
-            'obstacle_stop_distance',
-            0.35
-        )
+        # Lado do contorno: 'auto', 'left' (vira a esquerda, obstaculo
+        # fica a direita) ou 'right'.
+        self.declare_parameter('bypass_side', 'auto')
 
-        # Com direcao Ackermann o raio minimo de curva e
-        # wheel_base / sin(steering_limit) = 1.03 / sin(0.5) ~ 2.15 m.
-        # O desvio precisa comecar cedo o bastante para o robo
-        # conseguir se deslocar para o lado antes de chegar ao obstaculo.
-        self.declare_parameter(
-            'obstacle_trigger_distance',
-            1.80
-        )
+        # Os sensores frontais sao estreitos e o corpo e mais largo:
+        # depois que a frente fica livre o robo continua virando por
+        # esta distancia para a quina do obstaculo nao tocar o corpo.
+        # O Dist-Bug tambem so sai do contorno depois dela.
+        self.declare_parameter('obstacle_clear_margin', 0.50)
 
-        # Os tres sensores frontais cobrem so ~0.6 m de largura e a
-        # caixa tem ~0.95 m. Depois que a frente fica livre, o robo
-        # continua virando por mais esta distancia para ganhar folga
-        # lateral para o resto do corpo.
-        self.declare_parameter(
-            'obstacle_clear_margin',
-            0.50
-        )
+        # Seguimento de contorno (parede) com o sensor lateral.
+        self.declare_parameter('follow_distance', 0.80)
+        self.declare_parameter('follow_gain', 0.80)
+        self.declare_parameter('follow_speed', 0.12)
 
-        # Depois que a frente fica livre, o robo nao vira de volta para
-        # o lado do obstaculo ate percorrer (distancia em que o
-        # obstaculo foi visto pela ultima vez + este valor). O valor
-        # cobre o comprimento do robo do sensor ate a traseira (~1.3 m).
-        self.declare_parameter(
-            'obstacle_pass_distance',
-            1.50
-        )
+        # Parede perdida (fim do obstaculo): segue reto esta distancia
+        # (cobre o comprimento do robo) antes de curvar em volta da quina.
+        self.declare_parameter('obstacle_pass_distance', 1.50)
 
-        self.declare_parameter(
-            'obstacle_turn_rate',
-            0.35
-        )
+        # Ao sair do contorno virando EM DIRECAO ao obstaculo, exige
+        # que o sensor lateral leia pelo menos isto.
+        self.declare_parameter('leave_side_clearance', 1.50)
 
-        self.declare_parameter(
-            'control_rate',
-            10.0
-        )
+        # Destino inalcancavel: volta ao ponto de impacto depois de
+        # percorrer pelo menos 'loop_min_length' no contorno.
+        self.declare_parameter('loop_min_length', 4.0)
+        self.declare_parameter('loop_radius', 0.6)
 
-        # Proteção contra saltos de GPS.
-        self.declare_parameter(
-            'gps_max_speed',
-            2.0
-        )
+        # Orientacao dos sensores no robo (rad, 0 = frente, + = esquerda).
+        # Os dois frontais laterais ficam em +/- este angulo.
+        self.declare_parameter('front_side_sensor_angle', 0.0)
+        # Meio-campo de visao usado para estimar o espaco livre na
+        # direcao do destino.
+        self.declare_parameter('sensor_fov_half', 0.35)
 
-        self.declare_parameter(
-            'gps_jump_tolerance',
-            1.0
-        )
+        self.declare_parameter('control_rate', 10.0)
+
+        # Protecao contra saltos de GPS.
+        self.declare_parameter('gps_max_speed', 2.0)
+        self.declare_parameter('gps_jump_tolerance', 1.0)
 
         # =====================================================
-        # LEITURA DOS PARÂMETROS
+        # LEITURA DOS PARAMETROS
         # =====================================================
 
-        self.gps_topic = self.get_parameter(
-            'gps_topic'
-        ).value
+        p = lambda name: self.get_parameter(name).value
 
-        self.imu_topic = self.get_parameter(
-            'imu_topic'
-        ).value
+        self.gps_topic = p('gps_topic')
+        self.imu_topic = p('imu_topic')
+        self.cmd_topic = p('cmd_vel_topic')
 
-        self.cmd_topic = self.get_parameter(
-            'cmd_vel_topic'
-        ).value
+        waypoint_values = [float(v) for v in p('waypoints')]
 
-        waypoint_values = [
-            float(v)
-            for v in self.get_parameter('waypoints').value
-        ]
-
-        if (
-            len(waypoint_values) < 4
-            or len(waypoint_values) % 2 != 0
-        ):
+        if len(waypoint_values) < 4 or len(waypoint_values) % 2 != 0:
             raise ValueError(
-                'Informe pelo menos dois waypoints '
-                'como pares x,y.'
+                'Informe pelo menos dois waypoints como pares x,y.'
             )
 
         self.waypoints = list(zip(
@@ -194,64 +247,51 @@ class NavigationNode(Node):
             waypoint_values[1::2]
         ))
 
-        self.enable_motion = bool(
-            self.get_parameter('enable_motion').value
-        )
+        self.enable_motion = bool(p('enable_motion'))
 
-        self.cruise_speed = float(
-            self.get_parameter('cruise_speed').value
-        )
+        self.cruise_speed = float(p('cruise_speed'))
+        self.min_speed = float(p('min_speed'))
+        self.lookahead = float(p('lookahead_distance'))
+        self.goal_tolerance = float(p('goal_tolerance'))
+        self.max_yaw_rate = float(p('max_yaw_rate'))
 
-        self.min_speed = float(
-            self.get_parameter('min_speed').value
-        )
+        self.use_imu = bool(p('use_imu'))
+        self.imu_yaw_offset = float(p('imu_yaw_offset'))
 
-        self.lookahead = float(
-            self.get_parameter('lookahead_distance').value
-        )
+        self.stop_distance = float(p('obstacle_stop_distance'))
+        self.trigger_distance = float(p('obstacle_trigger_distance'))
+        self.turn_rate = float(p('obstacle_turn_rate'))
 
-        self.goal_tolerance = float(
-            self.get_parameter('goal_tolerance').value
-        )
+        self.dist_bug_step = float(p('dist_bug_step'))
 
-        self.imu_yaw_offset = float(
-            self.get_parameter('imu_yaw_offset').value
-        )
+        bypass = str(p('bypass_side')).lower()
+        if bypass not in ('auto', 'left', 'right'):
+            raise ValueError("bypass_side deve ser 'auto', 'left' ou 'right'.")
+        self.bypass_side = bypass
 
-        self.max_yaw_rate = float(
-            self.get_parameter('max_yaw_rate').value
-        )
+        self.follow_distance = float(p('follow_distance'))
+        self.follow_gain = float(p('follow_gain'))
+        self.follow_speed = float(p('follow_speed'))
+        self.clear_margin = float(p('obstacle_clear_margin'))
+        self.pass_distance = float(p('obstacle_pass_distance'))
+        self.leave_side_clearance = float(p('leave_side_clearance'))
+        self.loop_min_length = float(p('loop_min_length'))
+        self.loop_radius = float(p('loop_radius'))
+        self.sensor_fov_half = float(p('sensor_fov_half'))
 
-        self.stop_distance = float(
-            self.get_parameter('obstacle_stop_distance').value
-        )
+        fs = float(p('front_side_sensor_angle'))
+        self.sensor_angles = {
+            'front_left': fs,
+            'front_right': -fs,
+            'left': math.pi / 2.0,
+            'right': -math.pi / 2.0,
+        }
 
-        self.trigger_distance = float(
-            self.get_parameter('obstacle_trigger_distance').value
-        )
-
-        self.turn_rate = float(
-            self.get_parameter('obstacle_turn_rate').value
-        )
-
-        self.clear_margin = float(
-            self.get_parameter('obstacle_clear_margin').value
-        )
-
-        self.pass_distance = float(
-            self.get_parameter('obstacle_pass_distance').value
-        )
-
-        self.gps_max_speed = float(
-            self.get_parameter('gps_max_speed').value
-        )
-
-        self.gps_jump_tolerance = float(
-            self.get_parameter('gps_jump_tolerance').value
-        )
+        self.gps_max_speed = float(p('gps_max_speed'))
+        self.gps_jump_tolerance = float(p('gps_jump_tolerance'))
 
         # =====================================================
-        # ESTADO DO ROBÔ
+        # ESTADO
         # =====================================================
 
         self.origin = None
@@ -263,20 +303,44 @@ class NavigationNode(Node):
 
         self.last_gps_time = None
         self.last_gps_log_time = self.get_clock().now()
+        self.last_loop_time = self.get_clock().now()
 
         self.current_waypoint = 0
-
         self.finished = False
 
-        # Maquina de estados do desvio de obstaculos:
-        #   'follow' = seguindo a trajetoria
-        #   'avoid'  = obstaculo a frente, virando para o lado escolhido
-        #   'pass'   = frente livre, passando ao lado do obstaculo
-        #   'backup' = obstaculo muito proximo, dando re
-        self.avoid_state = 'follow'
-        self.avoid_direction = 1.0
+        self.last_cmd = (0.0, 0.0)
+        self.loop_dt = 0.0
+        self.boot_reverse = False
+
+        # Estimador de rumo (so quando nao ha IMU).
+        self.heading_est = None
+        if not self.use_imu:
+            self.heading_est = HeadingEstimator(
+                wheelbase=float(p('wheelbase')),
+                max_steer=float(p('max_steer_angle')),
+                baseline=float(p('heading_baseline')),
+                gain=float(p('heading_gain')),
+                bootstrap_distance=float(p('heading_bootstrap_distance')),
+            )
+
+        # Maquina de estados Dist-Bug:
+        #   'goal'        = movimento em direcao ao destino (Pure Pursuit)
+        #   'boundary'    = contornando o obstaculo
+        #                   fase 'turn'   : virando ate a frente ficar livre
+        #                   fase 'follow' : acompanhando a borda
+        #   'unreachable' = deu a volta no obstaculo sem achar saida
+        # 'backing' = re de emergencia (Ackermann nao gira no lugar).
+        self.bug_state = 'goal'
+        self.bug_phase = 'turn'
+        self.bug_waypoint = 0
+        self.backing = False
+
+        self.bypass_dir = 1.0       # +1 vira a esquerda, -1 a direita
+        self.hit_point = None
+        self.d_min = float('inf')
+        self.boundary_path = 0.0
+        self.wall_lost_start = None
         self.clear_start = None
-        self.last_obstacle_range = 0.0
 
         self.last_log_time = self.get_clock().now()
 
@@ -299,49 +363,29 @@ class NavigationNode(Node):
         }
 
         # =====================================================
-        # ASSINATURAS DOS SENSORES
+        # ASSINATURAS
         # =====================================================
 
         self.create_subscription(
-            NavSatFix,
-            self.gps_topic,
-            self.gps_callback,
-            qos_profile_sensor_data
+            NavSatFix, self.gps_topic,
+            self.gps_callback, qos_profile_sensor_data
         )
 
-        self.create_subscription(
-            Imu,
-            self.imu_topic,
-            self.imu_callback,
-            qos_profile_sensor_data
-        )
-
-        for key, topic in self.scan_topics.items():
-
+        if self.use_imu:
             self.create_subscription(
-                LaserScan,
-                topic,
-                self.make_scan_callback(key),
-                qos_profile_sensor_data
+                Imu, self.imu_topic,
+                self.imu_callback, qos_profile_sensor_data
             )
 
-        # =====================================================
-        # PUBLICADOR DE VELOCIDADE
-        # =====================================================
+        for key, topic in self.scan_topics.items():
+            self.create_subscription(
+                LaserScan, topic,
+                self.make_scan_callback(key), qos_profile_sensor_data
+            )
 
-        self.cmd_pub = self.create_publisher(
-            Twist,
-            self.cmd_topic,
-            10
-        )
+        self.cmd_pub = self.create_publisher(Twist, self.cmd_topic, 10)
 
-        # =====================================================
-        # TEMPORIZADOR DO CONTROLADOR
-        # =====================================================
-
-        rate = float(
-            self.get_parameter('control_rate').value
-        )
+        rate = float(p('control_rate'))
 
         self.timer = self.create_timer(
             1.0 / max(rate, 1.0),
@@ -352,29 +396,21 @@ class NavigationNode(Node):
         # LOGS INICIAIS
         # =====================================================
 
-        self.get_logger().info(
-            'Navegacao iniciada.'
-        )
+        self.get_logger().info('Navegacao iniciada (desvio: Dist-Bug).')
 
-        self.get_logger().info(
-            'Sensores: GPS + IMU + 5 LiDARs.'
-        )
+        if self.use_imu:
+            self.get_logger().info('Sensores: GPS + IMU + 4 ultrassônico.')
+        else:
+            self.get_logger().info(
+                'Sensores: GPS + 4 Ultrassônico. IMU NAO utilizada: o rumo e '
+                'estimado pelo deslocamento do GPS (o robo avanca reto '
+                'por alguns decimetros ao iniciar).'
+            )
 
-        self.get_logger().info(
-            'Odometria: nao utilizada.'
-        )
-
-        self.get_logger().info(
-            f'Topico de comandos: {self.cmd_topic}'
-        )
-
-        self.get_logger().info(
-            f'Quantidade de waypoints: {len(self.waypoints)}'
-        )
-
-        self.get_logger().info(
-            f'Movimento habilitado: {self.enable_motion}'
-        )
+        self.get_logger().info('Odometria: nao utilizada.')
+        self.get_logger().info(f'Topico de comandos: {self.cmd_topic}')
+        self.get_logger().info(f'Quantidade de waypoints: {len(self.waypoints)}')
+        self.get_logger().info(f'Movimento habilitado: {self.enable_motion}')
 
     # =========================================================
     # GPS
@@ -388,9 +424,7 @@ class NavigationNode(Node):
         if not math.isfinite(msg.longitude):
             return
 
-        if (
-            msg.status.status == NavSatStatus.STATUS_NO_FIX  
-        ):
+        if msg.status.status == NavSatStatus.STATUS_NO_FIX:
             return
 
         if msg.latitude == 0.0 and msg.longitude == 0.0:
@@ -398,44 +432,33 @@ class NavigationNode(Node):
 
         now = self.get_clock().now()
 
-        # Define a origem GPS na primeira leitura válida.
+        # Origem GPS na primeira leitura valida.
 
         if self.origin is None:
 
-            self.origin = (
-                msg.latitude,
-                msg.longitude
-            )
-
+            self.origin = (msg.latitude, msg.longitude)
             self.position = (0.0, 0.0)
-
             self.last_gps_time = now
-
             self.gps_received = True
+
+            if self.heading_est is not None:
+                self.heading_est.update_position(0.0, 0.0)
 
             self.get_logger().info(
                 'Origem GPS definida: '
-                f'lat={msg.latitude:.8f}, '
-                f'lon={msg.longitude:.8f}'
+                f'lat={msg.latitude:.8f}, lon={msg.longitude:.8f}'
             )
 
             return
 
-        # Converte a posição atual para coordenadas locais.
-
         new_position = haversine_local_xy(
-            msg.latitude,
-            msg.longitude,
-            self.origin[0],
-            self.origin[1]
+            msg.latitude, msg.longitude,
+            self.origin[0], self.origin[1]
         )
 
-        # Proteção contra saltos impossíveis de GPS.
+        # Protecao contra saltos impossiveis.
 
-        dt = (
-            now - self.last_gps_time
-        ).nanoseconds / 1e9
-
+        dt = (now - self.last_gps_time).nanoseconds / 1e9
         dt = max(dt, 0.01)
 
         distance = math.hypot(
@@ -443,47 +466,35 @@ class NavigationNode(Node):
             new_position[1] - self.position[1]
         )
 
-        max_displacement = (
-            self.gps_max_speed * dt
-            + self.gps_jump_tolerance
-        )
+        max_displacement = self.gps_max_speed * dt + self.gps_jump_tolerance
 
         if distance > max_displacement:
 
-            if (
-                now - self.last_gps_log_time
-            ).nanoseconds > 1e9:
-
+            if (now - self.last_gps_log_time).nanoseconds > 1e9:
                 self.get_logger().warn(
                     'Leitura GPS rejeitada: '
-                    f'deslocamento de {distance:.2f} m '
-                    f'em {dt:.2f} s.'
+                    f'deslocamento de {distance:.2f} m em {dt:.2f} s.'
                 )
-
                 self.last_gps_log_time = now
 
             return
 
         self.position = new_position
-
         self.last_gps_time = now
-
         self.gps_received = True
 
+        if self.heading_est is not None:
+            self.heading_est.update_position(*new_position)
+
     # =========================================================
-    # IMU
+    # IMU (opcional: use_imu=true)
     # =========================================================
 
     def imu_callback(self, msg):
 
         q = msg.orientation
 
-        norm = math.sqrt(
-            q.x * q.x
-            + q.y * q.y
-            + q.z * q.z
-            + q.w * q.w
-        )
+        norm = math.sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w)
 
         if norm < 1e-6:
             return
@@ -493,10 +504,7 @@ class NavigationNode(Node):
             1.0 - 2.0 * (q.y * q.y + q.z * q.z)
         )
 
-        self.yaw = wrap_angle(
-            raw_yaw + self.imu_yaw_offset
-        )
-
+        self.yaw = wrap_angle(raw_yaw + self.imu_yaw_offset)
         self.imu_received = True
 
     # =========================================================
@@ -508,57 +516,39 @@ class NavigationNode(Node):
         def callback(msg):
 
             valid = [
-                r
-                for r in msg.ranges
-                if (
-                    math.isfinite(r)
-                    and msg.range_min <= r <= msg.range_max
-                )
+                r for r in msg.ranges
+                if math.isfinite(r) and msg.range_min <= r <= msg.range_max
             ]
 
-            if valid:
-                self.scans[key] = min(valid)
-            else:
-                self.scans[key] = msg.range_max
+            self.scans[key] = min(valid) if valid else msg.range_max
 
         return callback
 
     def all_lidars_received(self):
-
-        return all(
-            self.scans[key] is not None
-            for key in self.scans
-        )
+        return all(v is not None for v in self.scans.values())
 
     # =========================================================
-    # PUBLICAÇÃO DOS COMANDOS
+    # PUBLICACAO DOS COMANDOS
     # =========================================================
 
     def publish_cmd(self, linear=0.0, angular=0.0):
 
         msg = Twist()
-
-        # Convenção padrão do comando Ackermann:
-        # linear.x = velocidade longitudinal
-        # angular.z = velocidade angular
-
         msg.linear.x = float(linear)
-
         msg.angular.z = float(angular)
+
+        self.last_cmd = (float(linear), float(angular))
 
         self.cmd_pub.publish(msg)
 
     # =========================================================
-    # SELEÇÃO DO WAYPOINT
+    # SELECAO DO WAYPOINT
     # =========================================================
 
     def passed_waypoint(self, index, x, y):
 
         # Verdadeiro se o robo ja cruzou a linha perpendicular ao
-        # trecho (waypoint anterior -> waypoint index) passando pelo
-        # waypoint. Com raio minimo de curva de ~2.15 m o robo nem
-        # sempre consegue chegar a menos de lookahead_distance de um
-        # waypoint; sem este teste ele ficaria orbitando o ponto.
+        # trecho (waypoint anterior -> waypoint index) no waypoint.
 
         if index == 0:
             return False
@@ -570,94 +560,106 @@ class NavigationNode(Node):
 
     def choose_target(self, x, y):
 
-        while (
-            self.current_waypoint
-            < len(self.waypoints) - 1
-        ):
+        while self.current_waypoint < len(self.waypoints) - 1:
 
-            point = self.waypoints[
-                self.current_waypoint
-            ]
+            point = self.waypoints[self.current_waypoint]
 
-            distance = math.hypot(
-                point[0] - x,
-                point[1] - y
-            )
+            distance = math.hypot(point[0] - x, point[1] - y)
 
             if (
                 distance > self.lookahead
-                and not self.passed_waypoint(
-                    self.current_waypoint, x, y
-                )
+                and not self.passed_waypoint(self.current_waypoint, x, y)
             ):
                 break
 
             self.current_waypoint += 1
 
-        return self.waypoints[
-            self.current_waypoint
-        ]
+        return self.waypoints[self.current_waypoint]
 
     # =========================================================
-    # DETECÇÃO E DESVIO DE OBSTÁCULOS
+    # DIST-BUG
     # =========================================================
 
-    def preferred_side(self, x, y):
+    def preferred_side(self, x, y, target):
 
-        # Lado em que esta o waypoint atual:
-        # +1 = esquerda, -1 = direita.
-        # Usado para desempatar quando os dois lados
-        # estao igualmente livres. Waypoint bem a frente
-        # (|alpha| pequeno) desempata para a esquerda.
+        # +1 = destino a esquerda, -1 = a direita (desempate).
 
-        target = self.choose_target(x, y)
-
-        desired_heading = math.atan2(
-            target[1] - y,
-            target[0] - x
-        )
-
+        desired_heading = math.atan2(target[1] - y, target[0] - x)
         alpha = wrap_angle(desired_heading - self.yaw)
 
         return -1.0 if alpha < -0.05 else 1.0
 
-    def choose_avoid_direction(self, x, y):
+    def choose_bypass_direction(self, x, y, target):
 
-        # Lado mais livre; em empate, o lado do waypoint.
+        if self.bypass_side == 'left':
+            return 1.0
 
-        left_clearance = min(
-            self.scans['front_left'],
-            self.scans['left']
-        )
+        if self.bypass_side == 'right':
+            return -1.0
 
-        right_clearance = min(
-            self.scans['front_right'],
-            self.scans['right']
-        )
+        left_clearance = min(self.scans['front_left'], self.scans['left'])
+        right_clearance = min(self.scans['front_right'], self.scans['right'])
 
         if abs(left_clearance - right_clearance) < 0.05:
-            return self.preferred_side(x, y)
+            return self.preferred_side(x, y, target)
 
         return 1.0 if left_clearance > right_clearance else -1.0
 
-    def distance_since_clear(self, x, y):
+    def free_range_toward(self, alpha):
 
-        # Distancia percorrida (pelo GPS) desde que a frente ficou livre.
+        # Espaco livre F na direcao do destino (alpha, relativo a
+        # frente do robo), a partir dos sensores que apontam para ela.
+        # Sem sensor naquela direcao, F = 0 (conservador).
 
-        return math.hypot(
-            x - self.clear_start[0],
-            y - self.clear_start[1]
+        best = None
+
+        for key, angle in self.sensor_angles.items():
+
+            if abs(wrap_angle(alpha - angle)) <= self.sensor_fov_half:
+
+                r = self.scans[key]
+                best = r if best is None else min(best, r)
+
+        return 0.0 if best is None else best
+
+    def start_boundary(self, x, y, d_cur, target):
+
+        self.bug_state = 'boundary'
+        self.bug_phase = 'turn'
+        self.hit_point = (x, y)
+        self.d_min = d_cur
+        self.boundary_path = 0.0
+        self.wall_lost_start = None
+        self.clear_start = None
+        self.bypass_dir = self.choose_bypass_direction(x, y, target)
+
+        side = 'esquerda' if self.bypass_dir > 0 else 'direita'
+
+        self.get_logger().info(
+            f'Dist-Bug: obstaculo em ({x:.2f}, {y:.2f}), '
+            f'd_min={d_cur:.2f} m. Contornando pela {side}.'
         )
 
     def obstacle_command(self, x, y):
 
-        # Retorna (velocidade, angular, status) quando o desvio
+        # Retorna (velocidade, angular, status) quando o Dist-Bug
         # assume o controle, ou None para seguir a trajetoria.
-        # Nunca para o robo: um Ackermann nao gira no lugar,
-        # entao parar diante de um obstaculo travaria tudo.
 
         if not self.all_lidars_received():
             return None
+
+        target = self.choose_target(x, y)
+
+        # Mudou de waypoint: a memoria do Dist-Bug (d_min) era do alvo
+        # anterior, entao o contorno e abandonado.
+
+        if self.current_waypoint != self.bug_waypoint:
+            self.bug_waypoint = self.current_waypoint
+            self.bug_state = 'goal'
+            self.backing = False
+
+        if self.bug_state == 'unreachable':
+            return (0.0, 0.0, 'Dist-Bug: destino inalcancavel, parado')
 
         nearest_front = min(
             self.scans['front_left'],
@@ -665,128 +667,182 @@ class NavigationNode(Node):
         )
 
         slow = min(self.min_speed, self.cruise_speed)
+        release_distance = 0.5 * (self.stop_distance + self.trigger_distance)
 
-        release_distance = 0.5 * (
-            self.stop_distance + self.trigger_distance
-        )
+        d_cur = math.hypot(target[0] - x, target[1] - y)
 
-        # Obstaculo muito proximo: re, em qualquer estado.
+        # ---- Re de emergencia (qualquer estado) ----
 
-        if nearest_front <= self.stop_distance:
+        if nearest_front <= self.stop_distance and not self.backing:
 
-            if self.avoid_state in ('follow', 'pass'):
-                self.avoid_direction = self.choose_avoid_direction(x, y)
+            if self.bug_state == 'goal':
+                self.start_boundary(x, y, d_cur, target)
 
-            self.avoid_state = 'backup'
-            self.clear_start = None
+            self.backing = True
 
-        # Recuo: re ate abrir folga. angular.z e a taxa de guinada
-        # desejada; em re o plugin Ackermann vira as rodas para o
-        # lado oposto e a frente do robo gira para o lado livre.
-
-        if self.avoid_state == 'backup':
+        if self.backing:
 
             if nearest_front < release_distance:
-
                 return (
                     -slow,
-                    self.avoid_direction * self.turn_rate,
+                    self.bypass_dir * self.turn_rate,
                     'Obstaculo muito proximo: recuando'
                 )
 
-            self.avoid_state = 'avoid'
+            self.backing = False
+            self.bug_phase = 'turn'
 
-        # Obstaculo a frente: comeca (ou retoma) o desvio.
-        # O lado escolhido fica fixo ate o fim do desvio, para
-        # o robo nao ficar indeciso entre esquerda e direita.
+        # ---- Movimento em direcao ao destino ----
 
-        if (
-            self.avoid_state in ('follow', 'pass')
-            and nearest_front < self.trigger_distance
-        ):
+        if self.bug_state == 'goal':
 
-            if self.avoid_state == 'follow':
-                self.avoid_direction = self.choose_avoid_direction(x, y)
-
-            self.avoid_state = 'avoid'
-
-        # Desvio: vira para o lado escolhido ate a frente ficar livre
-        # e depois mais obstacle_clear_margin metros.
-
-        if self.avoid_state == 'avoid':
-
-            if nearest_front < self.trigger_distance + 0.1:
-
-                self.last_obstacle_range = nearest_front
-                self.clear_start = None
-
-                return (
-                    slow,
-                    self.avoid_direction * self.turn_rate,
-                    'Desvio reativo de obstaculo'
-                )
-
-            if self.clear_start is None:
-                self.clear_start = (x, y)
-
-            if self.distance_since_clear(x, y) < self.clear_margin:
-
-                return (
-                    slow,
-                    self.avoid_direction * self.turn_rate,
-                    'Desvio reativo: ganhando folga lateral'
-                )
-
-            self.avoid_state = 'pass'
-
-        # Passagem: segue a trajetoria, mas sem virar de volta para
-        # o lado do obstaculo ate ter passado por ele.
-
-        if self.avoid_state == 'pass':
-
-            pass_length = self.last_obstacle_range + self.pass_distance
-
-            if self.distance_since_clear(x, y) >= pass_length:
-
-                self.avoid_state = 'follow'
-
+            if nearest_front >= self.trigger_distance:
                 return None
 
-            speed, angular = self.trajectory_command(x, y)
+            self.start_boundary(x, y, d_cur, target)
 
-            if angular * self.avoid_direction < 0.0:
-                angular = 0.0
+        # ---- Contorno ----
 
-            return (
-                speed,
-                angular,
-                'Contornando obstaculo'
+        # Comprimento percorrido a partir da velocidade comandada
+        # (o jitter do GPS inflaria a soma de deslocamentos).
+
+        self.boundary_path += abs(self.last_cmd[0]) * self.loop_dt
+
+        self.d_min = min(self.d_min, d_cur)
+
+        dir_ = self.bypass_dir
+        side_range = self.scans['right'] if dir_ > 0 else self.scans['left']
+
+        # Criterio de saida do Dist-Bug: d_reach = d - F_util, onde
+        # F_util e o espaco livre na direcao do destino alem da
+        # distancia de seguranca. Sai se d_reach <= d_min - step.
+
+        desired_heading = math.atan2(target[1] - y, target[0] - x)
+        alpha = wrap_angle(desired_heading - self.yaw)
+
+        free = self.free_range_toward(alpha)
+
+        if free >= d_cur:
+            d_reach = 0.0
+        else:
+            d_reach = d_cur - max(0.0, free - self.trigger_distance)
+
+        # Distancia percorrida desde que a frente ficou livre.
+
+        if nearest_front < self.trigger_distance + 0.1:
+            self.clear_start = None
+            clear_dist = 0.0
+        else:
+            if self.clear_start is None:
+                self.clear_start = (x, y)
+            clear_dist = math.hypot(
+                x - self.clear_start[0], y - self.clear_start[1]
             )
 
-        return None
+        margin_ok = clear_dist >= self.clear_margin
+
+        toward_obstacle = alpha * dir_ < -0.1
+        side_ok = (not toward_obstacle) or side_range >= self.leave_side_clearance
+
+        if (
+            d_reach <= self.d_min - self.dist_bug_step
+            and side_ok
+            and margin_ok
+        ):
+            self.bug_state = 'goal'
+            self.get_logger().info(
+                f'Dist-Bug: saindo do contorno em ({x:.2f}, {y:.2f}); '
+                f'd={d_cur:.2f} m, d_reach={d_reach:.2f} m, '
+                f'd_min={self.d_min:.2f} m.'
+            )
+            return None
+
+        # Fase 1: vira ate a frente ficar livre.
+
+        if self.bug_phase == 'turn':
+
+            if not margin_ok:
+                return (
+                    slow,
+                    dir_ * self.turn_rate,
+                    'Dist-Bug: virando para contornar'
+                )
+
+            self.bug_phase = 'follow'
+            self.wall_lost_start = None
+
+        # Deu a volta completa sem achar saida: destino inalcancavel.
+
+        if (
+            self.boundary_path > self.loop_min_length
+            and math.hypot(
+                x - self.hit_point[0], y - self.hit_point[1]
+            ) < self.loop_radius
+        ):
+            self.bug_state = 'unreachable'
+            self.get_logger().error(
+                'Dist-Bug: voltou ao ponto de impacto sem encontrar '
+                'saida. Destino inalcancavel; robo parado.'
+            )
+            return (0.0, 0.0, 'Dist-Bug: destino inalcancavel, parado')
+
+        # Fase 2: acompanha a borda com o sensor lateral.
+
+        if nearest_front < self.trigger_distance:
+            return (
+                slow,
+                dir_ * self.turn_rate,
+                'Dist-Bug: quina a frente'
+            )
+
+        if side_range >= 2.0 * self.follow_distance:
+
+            # Parede perdida: segue reto cobrindo o comprimento do
+            # robo; depois curva em volta da quina do obstaculo.
+
+            if self.wall_lost_start is None:
+                self.wall_lost_start = (x, y)
+
+            lost = math.hypot(
+                x - self.wall_lost_start[0],
+                y - self.wall_lost_start[1]
+            )
+
+            if lost < self.pass_distance:
+                return (
+                    self.follow_speed, 0.0,
+                    'Dist-Bug: passando pelo fim do obstaculo'
+                )
+
+            return (
+                slow, -dir_ * self.turn_rate,
+                'Dist-Bug: contornando a quina'
+            )
+
+        self.wall_lost_start = None
+
+        error = side_range - self.follow_distance
+
+        angular = -dir_ * self.follow_gain * error
+        angular = max(-self.turn_rate, min(self.turn_rate, angular))
+
+        return (
+            self.follow_speed,
+            angular,
+            'Dist-Bug: seguindo contorno'
+        )
 
     # =========================================================
-    # CONTROLADOR DE TRAJETÓRIA
+    # CONTROLADOR DE TRAJETORIA (Pure Pursuit)
     # =========================================================
 
     def trajectory_command(self, x, y):
 
         target = self.choose_target(x, y)
 
-        dx = target[0] - x
+        desired_heading = math.atan2(target[1] - y, target[0] - x)
 
-        dy = target[1] - y
-
-        desired_heading = math.atan2(
-            dy,
-            dx
-        )
-
-        alpha = wrap_angle(
-            desired_heading - self.yaw
-        )
-
-        # Controlador inspirado no Pure Pursuit.
+        alpha = wrap_angle(desired_heading - self.yaw)
 
         speed = min(
             self.cruise_speed,
@@ -799,17 +855,9 @@ class NavigationNode(Node):
             )
         )
 
-        angular = (
-            2.0
-            * speed
-            * math.sin(alpha)
-            / max(self.lookahead, 0.1)
-        )
+        angular = 2.0 * speed * math.sin(alpha) / max(self.lookahead, 0.1)
 
-        angular = max(
-            -self.max_yaw_rate,
-            min(self.max_yaw_rate, angular)
-        )
+        angular = max(-self.max_yaw_rate, min(self.max_yaw_rate, angular))
 
         return speed, angular
 
@@ -819,155 +867,141 @@ class NavigationNode(Node):
 
     def control_loop(self):
 
-        # Verifica GPS.
+        now = self.get_clock().now()
+        dt = (now - self.last_loop_time).nanoseconds / 1e9
+        self.last_loop_time = now
+        self.loop_dt = max(0.0, min(dt, 0.5))
+
+        # Predicao do rumo com o ultimo comando publicado.
+
+        if self.heading_est is not None:
+            self.heading_est.predict(
+                self.last_cmd[0], self.last_cmd[1], max(0.0, min(dt, 0.5))
+            )
+            self.yaw = self.heading_est.heading
 
         if not self.gps_received or self.position is None:
 
             self.publish_cmd()
-
-            self.log_status(
-                'Aguardando primeira leitura valida do GPS.'
-            )
-
+            self.log_status('Aguardando primeira leitura valida do GPS.')
             return
 
-        # Verifica IMU.
-
-        if not self.imu_received or self.yaw is None:
+        if self.use_imu and (not self.imu_received or self.yaw is None):
 
             self.publish_cmd()
-
-            self.log_status(
-                'Aguardando leitura valida da IMU.'
-            )
-
+            self.log_status('Aguardando leitura valida da IMU.')
             return
-
-        # Verifica os cinco LiDARs.
 
         if not self.all_lidars_received():
 
             self.publish_cmd()
-
-            self.log_status(
-                'Aguardando dados dos cinco LiDARs.'
-            )
-
+            self.log_status('Aguardando dados dos cinco LiDARs.')
             return
-
-        # Se o destino já foi alcançado, permanece parado.
 
         if self.finished:
 
             self.publish_cmd()
-
             return
 
         x, y = self.position
 
         goal = self.waypoints[-1]
 
-        goal_distance = math.hypot(
-            goal[0] - x,
-            goal[1] - y
-        )
-
-        # Verifica chegada ao destino.
+        goal_distance = math.hypot(goal[0] - x, goal[1] - y)
 
         # Destino alcancado: dentro da tolerancia, ou ja passou do
-        # ponto final a menos de lookahead_distance (o Ackermann nao
-        # consegue fazer a curva fechada para voltar a ele).
+        # ponto final a menos de lookahead_distance.
 
         passed_goal = (
             goal_distance <= self.lookahead
-            and self.passed_waypoint(
-                len(self.waypoints) - 1, x, y
-            )
+            and self.passed_waypoint(len(self.waypoints) - 1, x, y)
         )
 
         if goal_distance <= self.goal_tolerance or passed_goal:
 
             self.finished = True
-
             self.publish_cmd()
-
-            self.get_logger().info(
-                'Destino final alcancado. Robo parado.'
-            )
-
+            self.get_logger().info('Destino final alcancado. Robo parado.')
             return
 
-        # Verifica obstáculos.
+        # Sem IMU e sem rumo ainda: anda reto devagar ate o GPS
+        # permitir calcular a direcao.
+
+        if self.yaw is None:
+
+            front = min(
+                self.scans['front_left'],
+                self.scans['front_right']
+            )
+
+            if front <= self.stop_distance and not self.boot_reverse:
+                # Obstaculo na partida: recua reto ate o GPS fornecer
+                # o rumo (o estimador trata o sentido de re). A
+                # medicao recomeca daqui e o recuo nao e interrompido
+                # pelo sensor, senao o robo oscilaria no limiar.
+                # Nao ha sensor traseiro.
+                self.boot_reverse = True
+                self.heading_est.restart(x, y)
+
+            if self.boot_reverse:
+                speed, angular = -min(self.min_speed, self.cruise_speed), 0.0
+                status = 'Estimando rumo: obstaculo a frente, recuando reto'
+            else:
+                speed, angular = min(self.min_speed, self.cruise_speed), 0.0
+                status = 'Estimando rumo pelo GPS: avancando reto'
+
+            if self.enable_motion:
+                self.publish_cmd(speed, angular)
+            else:
+                self.publish_cmd()
+                status = (
+                    'TESTE: movimento desabilitado; mova o robo '
+                    'manualmente para estimar o rumo'
+                )
+
+            self.log_status(status, x, y, goal_distance)
+            return
 
         obstacle = self.obstacle_command(x, y)
 
         if obstacle is not None:
-
             speed, angular, status = obstacle
-
         else:
-
-            speed, angular = self.trajectory_command(
-                x,
-                y
-            )
-
+            speed, angular = self.trajectory_command(x, y)
             status = 'Seguindo trajetoria'
 
-        # Habilitação de movimento.
-
         if self.enable_motion:
-
-            self.publish_cmd(
-                speed,
-                angular
-            )
-
+            self.publish_cmd(speed, angular)
         else:
-
             self.publish_cmd()
+            status = 'TESTE: movimento desabilitado; ' + status
 
-            status = (
-                'TESTE: movimento desabilitado; '
-                + status
-            )
-
-        # Informações de diagnóstico.
-
-        self.log_status(
-            status,
-            x,
-            y,
-            goal_distance
-        )
+        self.log_status(status, x, y, goal_distance)
 
     # =========================================================
     # LOGS
     # =========================================================
 
-    def log_status(
-        self,
-        status,
-        x=None,
-        y=None,
-        goal_distance=None
-    ):
+    def log_status(self, status, x=None, y=None, goal_distance=None):
 
         now = self.get_clock().now()
 
-        if (
-            now - self.last_log_time
-        ).nanoseconds < 1e9:
-
+        if (now - self.last_log_time).nanoseconds < 1e9:
             return
 
         if x is not None:
 
+            yaw_txt = (
+                f'{math.degrees(self.yaw):.1f} graus'
+                if self.yaw is not None else 'desconhecido'
+            )
+
+            source = 'IMU' if self.use_imu else 'GPS'
+
             message = (
                 f'Posicao: x={x:.2f} m, y={y:.2f} m | '
-                f'Yaw={math.degrees(self.yaw):.1f} graus | '
-                f'Waypoint={self.current_waypoint + 1}/'
-                f'{len(self.waypoints)} | '
+                f'Yaw({source})={yaw_txt} | '
+                f'Waypoint={self.current_waypoint + 1}/{len(self.waypoints)} | '
                 f'Destino={goal_distance:.2f} m | '
                 f'{status}'
             )
@@ -982,7 +1016,7 @@ class NavigationNode(Node):
 
 
 # =============================================================
-# INICIALIZAÇÃO
+# INICIALIZACAO
 # =============================================================
 
 def main(args=None):
@@ -992,38 +1026,28 @@ def main(args=None):
     node = None
 
     try:
-
         node = NavigationNode()
-
         rclpy.spin(node)
 
     except KeyboardInterrupt:
-
         pass
 
     except Exception as error:
 
         if node is not None:
-
-            node.get_logger().error(
-                f'Erro no controlador: {error}'
-            )
+            node.get_logger().error(f'Erro no controlador: {error}')
 
         raise
 
     finally:
 
         if node is not None:
-
             node.publish_cmd(0.0, 0.0)
-
             node.destroy_node()
 
         if rclpy.ok():
-
             rclpy.shutdown()
 
 
 if __name__ == '__main__':
-
     main()

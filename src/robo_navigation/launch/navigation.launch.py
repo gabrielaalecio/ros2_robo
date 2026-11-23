@@ -13,10 +13,11 @@ from launch_ros.actions import Node
 # e os sensores nunca chegam ao no de navegacao.
 #   ']' = ROS -> Gazebo (comando de velocidade)
 #   '[' = Gazebo -> ROS (sensores)
+# A IMU nao e mais usada (use_imu: false): o rumo vem do GPS.
+# Se voltar a usa-la, adicione '/imu@sensor_msgs/msg/Imu[gz.msgs.IMU'.
 BRIDGE_TOPICS = [
     '/model/robo/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist',
     '/navsat@sensor_msgs/msg/NavSatFix[gz.msgs.NavSat',
-    '/imu@sensor_msgs/msg/Imu[gz.msgs.IMU',
     '/us_frente_centro@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan',
     '/us_frente_esq@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan',
     '/us_frente_dir@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan',
@@ -36,7 +37,7 @@ def generate_launch_description():
         'bridge',
         default_value='true',
         description=(
-            'Sobe o ros_gz_bridge para cmd_vel, GPS, IMU e LiDARs. '
+            'Sobe o ros_gz_bridge para cmd_vel, GPS e LiDARs. '
             'Use bridge:=false se a ponte ja for lancada em outro launch.'
         ),
     )

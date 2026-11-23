@@ -6,22 +6,50 @@ navigation_node:
 
     waypoints: [0.0, 0.0, -10.0, 0.0]
 
+    # True => permitir que o robô se movimente
     enable_motion: true
 
     cruise_speed: 0.25
     min_speed: 0.08
 
+    # Algoritmo de navegação
     lookahead_distance: 1.0
     goal_tolerance: 0.35
-
-    imu_yaw_offset: 0.0
     max_yaw_rate: 0.55
 
-    obstacle_stop_distance: 0.35
-    obstacle_trigger_distance: 1.80
-    obstacle_clear_margin: 0.50
-    obstacle_pass_distance: 1.50
+    # ---- Rumo (heading) ----
+    # false = sem IMU: rumo estimado pelo deslocamento do GPS.
+    # true  = usa /imu como antes (imu_yaw_offset volta a valer).
+    use_imu: false
+    imu_yaw_offset: 0.0
+    heading_bootstrap_distance: 0.6   # m andados reto na partida para obter o rumo
+    heading_baseline: 0.4             # m entre correcoes de rumo pelo GPS
+    heading_gain: 0.6                 # 0..1, peso da correcao pelo GPS
+
+    # Geometria Ackermann (prevê a guinada real do robo)
+    wheelbase: 1.03
+    max_steer_angle: 0.5
+
+    # ---- Obstaculos: Dist-Bug ----
+    obstacle_stop_distance: 0.35      # abaixo disso: re
+    obstacle_trigger_distance: 1.80   # inicio do contorno (ver README: precisa ser cedo)
     obstacle_turn_rate: 0.35
+    obstacle_clear_margin: 0.50       # m virando apos a frente liberar (corpo > feixes)
+    obstacle_pass_distance: 1.50      # m reto ao perder a parede, antes de curvar na quina
+
+    dist_bug_step: 0.20               # ganho minimo de distancia para sair do contorno
+    bypass_side: "auto"               # auto | left | right
+    follow_distance: 0.80             # distancia lateral mantida do obstaculo
+    follow_gain: 0.80
+    follow_speed: 0.12
+    leave_side_clearance: 1.50
+    loop_min_length: 4.0
+    loop_radius: 0.6
+
+    # Orientacao dos sensores (0 = frente). Se os sensores frontais
+    # esq/dir forem inclinados para fora, informe o angulo em rad.
+    front_side_sensor_angle: 0.0
+    sensor_fov_half: 0.35
 
     gps_max_speed: 2.0
     gps_jump_tolerance: 1.0
