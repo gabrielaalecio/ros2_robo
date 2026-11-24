@@ -230,21 +230,6 @@ class NavigationNode(Node):
         self.declare_parameter('ground_tolerance_abs', 0.10)
         self.declare_parameter('ground_tolerance_rel', 0.12)
  
-        # Geometria do leque dos sensores frontais (igual ao model.sdf):
-        # a leitura de um raio inclinado e a distancia ao longo do raio;
-        # a distancia horizontal ate a planta e leitura * cos(angulo).
-        self.declare_parameter('front_sensor_pitch', 0.8)
-        self.declare_parameter('front_vertical_half', 0.35)
-        self.declare_parameter('front_vertical_samples', 15)
- 
-        # Memoria de obstaculos (em coordenadas do mundo). Os sensores
-        # frontais sao finos e inclinados: a planta sai do campo de visao
-        # antes de o corpo passar por ela.
-        self.declare_parameter('sensor_forward_offset', 0.59)
-        self.declare_parameter('sensor_lateral_offset', 0.30)
-        self.declare_parameter('memory_corridor_half_width', 0.55)
-        self.declare_parameter('obstacle_memory_ttl', 180.0)
- 
         self.declare_parameter('control_rate', 10.0)
  
         # Protecao contra saltos de GPS.
@@ -310,16 +295,6 @@ class NavigationNode(Node):
         self.ground_tol_abs = float(p('ground_tolerance_abs'))
         self.ground_tol_rel = float(p('ground_tolerance_rel'))
         self.ground_keys = ('front_left', 'front_right')
-        self.front_pitch = float(p('front_sensor_pitch'))
-        self.front_vhalf = float(p('front_vertical_half'))
-        self.front_vsamples = max(1, int(p('front_vertical_samples')))
-        self.ground_cos = {}
- 
-        self.sensor_fwd = float(p('sensor_forward_offset'))
-        self.sensor_lat = float(p('sensor_lateral_offset'))
-        self.mem_half_width = float(p('memory_corridor_half_width'))
-        self.mem_ttl = float(p('obstacle_memory_ttl'))
-        self.obstacles = []   # (x, y, tempo_s)
         self.ground_base = {}
         self.ground_acc = {}
  
@@ -380,7 +355,6 @@ class NavigationNode(Node):
         self.backing = False
         self.warned_range = False
         self.dbg_clear = 0.0
-        self.dbg_mem = float('inf')
  
         self.bypass_dir = 1.0       # +1 vira a esquerda, -1 a direita
         self.hit_point = None
@@ -599,7 +573,6 @@ class NavigationNode(Node):
  
                     base = [statistics.median(col) for col in zip(*acc)]
                     self.ground_base[key] = base
-                    self.ground_cos[key] = self.ray_cosines(base)
                     acc.clear()
  
                     self.get_logger().info(
@@ -609,7 +582,6 @@ class NavigationNode(Node):
                     )
  
             valid = []
-            cosines = self.ground_cos.get(key)
  
             for i, r in enumerate(ranges):
  
@@ -621,114 +593,11 @@ class NavigationNode(Node):
                     if r >= base[i] - tol:
                         continue  # chao
  
-                    # Distancia horizontal (nao ao longo do raio inclinado).
-                    if cosines is not None:
-                        r = r * cosines[i]
- 
                 valid.append(r)
  
             self.scans[key] = min(valid) if valid else msg.range_max
  
         return callback
- 
-    def ray_cosines(self, base):
-        # O angulo de cada raio e deduzido pela ordem da leitura de chao
-        # (chao mais longe = raio menos inclinado), sem depender da ordem
-        # em que o bridge entrega os raios.
-        n = len(base)
-        nv = self.front_vsamples
- 
-        if nv < 1 or n % nv != 0:
-            self.get_logger().warn(
-                'Leque vertical diferente do configurado: distancia '
-                'horizontal nao corrigida.'
-            )
-            return None
- 
-        nh = n // nv
- 
-        if nv == 1:
-            angles = [self.front_pitch]
-        else:
-            angles = [
-                self.front_pitch - self.front_vhalf
-                + 2.0 * self.front_vhalf * j / (nv - 1)
-                for j in range(nv)
-            ]  # do menos para o mais inclinado
- 
-        order = sorted(range(n), key=lambda i: -base[i])
-        cosines = [1.0] * n
- 
-        for rank, i in enumerate(order):
-            cosines[i] = math.cos(angles[min(rank // nh, nv - 1)])
- 
-        return cosines
- 
-    # ---- memoria de obstaculos ----
- 
-    def update_memory(self, x, y):
- 
-        if self.yaw is None:
-            return
- 
-        t = self.get_clock().now().nanoseconds / 1e9
- 
-        self.obstacles = [o for o in self.obstacles if t - o[2] < self.mem_ttl]
- 
-        c, s_ = math.cos(self.yaw), math.sin(self.yaw)
- 
-        for key, lat in (
-            ('front_left', self.sensor_lat),
-            ('front_right', -self.sensor_lat),
-        ):
-            r = self.scans[key]
- 
-            if r is None or r >= self.sensor_limit(key):
-                continue
- 
-            fwd = self.sensor_fwd + r
-            px = x + fwd * c - lat * s_
-            py = y + fwd * s_ + lat * c
- 
-            if any(
-                math.hypot(px - ox, py - oy) < 0.12
-                for ox, oy, _ in self.obstacles
-            ):
-                continue
- 
-            self.obstacles.append((px, py, t))
- 
-        if len(self.obstacles) > 400:
-            self.obstacles = self.obstacles[-400:]
- 
-    def mem_clear(self, x, y, heading):
-        # Distancia (a partir do sensor) ate o obstaculo lembrado mais
-        # proximo dentro do corredor do corpo, na direcao 'heading'.
- 
-        best = float('inf')
- 
-        if heading is None:
-            return best
- 
-        c, s_ = math.cos(heading), math.sin(heading)
- 
-        for ox, oy, _ in self.obstacles:
- 
-            dx, dy = ox - x, oy - y
-            lx = dx * c + dy * s_
-            ly = -dx * s_ + dy * c
- 
-            if abs(ly) > self.mem_half_width:
-                continue
- 
-            d = lx - self.sensor_fwd
- 
-            if d < -0.2:
-                continue  # ja ficou ao lado/atras do corpo
- 
-            best = min(best, max(0.0, d))
- 
-        return best
  
     def sensor_limit(self, key=None):
         # Maior distancia confiavel (90% do alcance) do sensor, ou do
@@ -886,15 +755,9 @@ class NavigationNode(Node):
         if self.bug_state == 'unreachable':
             return (0.0, 0.0, 'Dist-Bug: destino inalcancavel, parado')
  
-        self.update_memory(x, y)
- 
-        mem_front = self.mem_clear(x, y, self.yaw)
-        self.dbg_mem = mem_front
- 
         nearest_front = min(
             self.scans['front_left'],
-            self.scans['front_right'],
-            mem_front
+            self.scans['front_right']
         )
  
         direct_front = min(
@@ -981,10 +844,7 @@ class NavigationNode(Node):
         desired_heading = math.atan2(target[1] - y, target[0] - x)
         alpha = wrap_angle(desired_heading - self.yaw)
  
-        free = min(
-            self.free_range_toward(alpha),
-            self.mem_clear(x, y, desired_heading)
-        )
+        free = self.free_range_toward(alpha)
  
         if free >= d_cur:
             d_reach = 0.0
@@ -1304,7 +1164,6 @@ class NavigationNode(Node):
                 f'range_max={min(self.range_max.values(), default=0.0):.2f} '
                 f'trigger_eff={self.trigger_eff():.2f} '
                 f'clear_dist={self.dbg_clear:.2f}/{self.clear_margin:.2f} '
-                f'mem={len(self.obstacles)}pts/frente_mem={self.dbg_mem:.2f} '
                 f'd_min={self.d_min:.2f} '
                 f'lado={"esq" if self.bypass_dir > 0 else "dir"}]'
             )
