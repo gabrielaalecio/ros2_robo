@@ -876,7 +876,7 @@ class NavigationNode(Node):
         target = self.choose_target(x, y)
  
         # Mudou de waypoint: a memoria do Dist-Bug (d_min) era do alvo
-        # anterior, entao o contorno e abandonado.
+        # anterior, entao o contorno e abandonaado.
  
         if self.current_waypoint != self.bug_waypoint:
             self.bug_waypoint = self.current_waypoint
@@ -897,6 +897,11 @@ class NavigationNode(Node):
             mem_front
         )
  
+        direct_front = min(
+            self.scans['front_left'],
+            self.scans['front_right']
+        )
+ 
         slow = min(self.min_speed, self.cruise_speed)
         trigger = self.trigger_eff()
         release_distance = 0.5 * (self.stop_distance + trigger)
@@ -910,35 +915,51 @@ class NavigationNode(Node):
             )
  
         d_cur = math.hypot(target[0] - x, target[1] - y)
- 
+
+        # Detectar a perda da parede antes da emergencia de re, para que
+        # uma leitura lateral livre tenha prioridade sobre um estado backing
+        # iniciado em um ciclo anterior.
+        dir_ = self.bypass_dir
+        side_range = self.scans['right'] if dir_ > 0 else self.scans['left']
+        side_key = 'right' if dir_ > 0 else 'left'
+        lost_threshold = min(
+            2.0 * self.follow_distance, self.sensor_limit(side_key)
+        )
+        wall_lost = side_range >= lost_threshold
+
+        if wall_lost:
+            self.backing = False
+            if self.wall_lost_start is None:
+                self.wall_lost_start = (x, y)
+
         # ---- Re de emergencia (qualquer estado) ----
- 
-        if nearest_front <= self.stop_distance and not self.backing:
- 
+
+        if direct_front <= self.stop_distance and not wall_lost and not self.backing:
+
             if self.bug_state == 'goal':
                 self.start_boundary(x, y, d_cur, target)
- 
+
             self.backing = True
- 
+
         if self.backing:
- 
-            if nearest_front < release_distance:
+
+            if direct_front < release_distance:
                 return (
                     -slow,
                     self.bypass_dir * self.turn_rate,
                     'Obstaculo muito proximo: recuando'
                 )
- 
+
             self.backing = False
             self.bug_phase = 'turn'
- 
+
         # ---- Movimento em direcao ao destino ----
- 
+
         if self.bug_state == 'goal':
- 
+
             if nearest_front >= trigger:
                 return None
- 
+
             self.start_boundary(x, y, d_cur, target)
  
         # ---- Contorno ----
@@ -1032,50 +1053,53 @@ class NavigationNode(Node):
             )
             return (0.0, 0.0, 'Dist-Bug: destino inalcancavel, parado')
  
-        # Fase 2: acompanha a borda com o sensor lateral.
- 
+        # Fase 2: acompanha a borda ou contorna a quina quando ela aparece.
+
+        lost_threshold = min(
+            2.0 * self.follow_distance, self.sensor_limit(side_key)
+        )
+
+        if side_range >= lost_threshold:
+
+            # A parede lateral acabou: termina a manobra da quina sem voltar
+            # ao estado de re enquanto passa pelo comprimento do obstaculo.
+
+            if self.wall_lost_start is None:
+                self.wall_lost_start = (x, y)
+
+            lost = math.hypot(
+                x - self.wall_lost_start[0],
+                y - self.wall_lost_start[1]
+            )
+
+            if lost < self.pass_distance:
+                return (
+                    self.follow_speed, 0.0,
+                    'Dist-Bug: passando pelo fim do obstaculo'
+                )
+
+            return (
+                slow, -dir_ * self.turn_rate,
+                'Dist-Bug: contornando a quina'
+            )
+
+        # Se a parede ainda esta detectada, uma quina frontal real continua
+        # uma barreira: vira para contornar ou entra em re apenas antes dela.
+
+        self.wall_lost_start = None
+
         if nearest_front < trigger:
             return (
                 slow,
                 dir_ * self.turn_rate,
                 'Dist-Bug: quina a frente'
             )
- 
-        lost_threshold = min(
-            2.0 * self.follow_distance, self.sensor_limit(side_key)
-        )
- 
-        if side_range >= lost_threshold:
- 
-            # Parede perdida: segue reto cobrindo o comprimento do
-            # robo; depois curva em volta da quina do obstaculo.
- 
-            if self.wall_lost_start is None:
-                self.wall_lost_start = (x, y)
- 
-            lost = math.hypot(
-                x - self.wall_lost_start[0],
-                y - self.wall_lost_start[1]
-            )
- 
-            if lost < self.pass_distance:
-                return (
-                    self.follow_speed, 0.0,
-                    'Dist-Bug: passando pelo fim do obstaculo'
-                )
- 
-            return (
-                slow, -dir_ * self.turn_rate,
-                'Dist-Bug: contornando a quina'
-            )
- 
-        self.wall_lost_start = None
- 
+
         error = side_range - self.follow_distance
- 
+
         angular = -dir_ * self.follow_gain * error
         angular = max(-self.turn_rate, min(self.turn_rate, angular))
- 
+
         return (
             self.follow_speed,
             angular,
