@@ -17,8 +17,8 @@ navigation_node:
     imu_yaw_offset: 0.0
     max_yaw_rate: 0.55
 
-    obstacle_stop_distance: 0.35
-    obstacle_trigger_distance: 0.90
+    obstacle_stop_distance: 0.40
+    obstacle_trigger_distance: 1.8
     obstacle_turn_rate: 0.35
 
     gps_max_speed: 2.0

@@ -177,13 +177,13 @@ class NavigationNode(Node):
         self.declare_parameter('max_steer_angle', 0.5)
  
         # ---- Obstaculos / Dist-Bug ----
-        self.declare_parameter('obstacle_stop_distance', 0.35)
-        self.declare_parameter('obstacle_trigger_distance', 1.80)
+        self.declare_parameter('obstacle_stop_distance', 0.40) #Ativa ré emergencia
+        self.declare_parameter('obstacle_trigger_distance', 1.8)
         self.declare_parameter('obstacle_turn_rate', 0.35)
  
         # Dist-Bug: so abandona o contorno se o caminho livre ate o
         # destino reduzir a distancia minima em pelo menos este valor.
-        self.declare_parameter('dist_bug_step', 0.20)
+        self.declare_parameter('dist_bug_step', 0.40)
  
         # Lado do contorno: 'auto', 'left' (vira a esquerda, obstaculo
         # fica a direita) ou 'right'.
@@ -788,7 +788,11 @@ class NavigationNode(Node):
         lost_threshold = min(
             2.0 * self.follow_distance, self.sensor_limit(side_key)
         )
-        wall_lost = side_range >= lost_threshold
+        wall_lost = (
+            self.bug_state == 'boundary'
+            and self.bug_phase == 'follow'
+            and side_range >= lost_threshold
+        )
 
         if wall_lost:
             self.backing = False
