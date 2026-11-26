@@ -35,7 +35,7 @@ navigation_node:
     obstacle_trigger_distance: 1.80   # inicio do contorno (ver README: precisa ser cedo)
     obstacle_turn_rate: 0.35
     obstacle_clear_margin: 0.50       # m virando apos a frente liberar (corpo > feixes)
-    obstacle_pass_distance: 1.50      # m reto ao perder a parede, antes de curvar na quina
+    obstacle_pass_distance: 0.6      # m reto ao perder a parede, antes de curvar na quina
 
     dist_bug_step: 0.30               # ganho minimo de distancia para sair do contorno
     bypass_side: "auto"               # auto | left | right

@@ -202,7 +202,7 @@ class NavigationNode(Node):
  
         # Parede perdida (fim do obstaculo): segue reto esta distancia
         # (cobre o comprimento do robo) antes de curvar em volta da quina.
-        self.declare_parameter('obstacle_pass_distance', 1.50)
+        self.declare_parameter('obstacle_pass_distance', 0.6)
  
         # Ao sair do contorno virando EM DIRECAO ao obstaculo, exige
         # que o sensor lateral leia pelo menos isto.
@@ -285,6 +285,8 @@ class NavigationNode(Node):
         self.follow_speed = float(p('follow_speed'))
         self.clear_margin = float(p('obstacle_clear_margin'))
         self.pass_distance = float(p('obstacle_pass_distance'))
+        self.max_steer = float(p('max_steer_angle'))
+        self.wheelbase = float(p('wheelbase'))
         self.leave_side_clearance = float(p('leave_side_clearance'))
         self.loop_min_length = float(p('loop_min_length'))
         self.loop_radius = float(p('loop_radius'))
@@ -794,10 +796,20 @@ class NavigationNode(Node):
             and side_range >= lost_threshold
         )
 
+        rounding_corner = False
+
         if wall_lost:
-            self.backing = False
             if self.wall_lost_start is None:
                 self.wall_lost_start = (x, y)
+
+            lost_dist = math.hypot(
+                x - self.wall_lost_start[0],
+                y - self.wall_lost_start[1]
+            )
+            rounding_corner = lost_dist >= self.pass_distance
+
+        if rounding_corner:
+            self.backing = False    
 
         # ---- Re de emergencia (qualquer estado) ----
 
@@ -937,10 +949,10 @@ class NavigationNode(Node):
             )
 
             if lost < self.pass_distance:
-                return (
-                    self.follow_speed, 0.0,
-                    'Dist-Bug: passando pelo fim do obstaculo'
-                )
+                ratio = lost / self.pass_distance            # 0 -> 1
+                steer = ratio * 0.5 * self.max_steer         # cresce até metade do esterço
+                w = self.follow_speed * math.tan(steer) / self.wheelbase
+                return (self.follow_speed, -dir_ * w, 'Dist-Bug: passando pelo fim do obstaculo')
 
             return (
                 slow, -dir_ * self.turn_rate,
