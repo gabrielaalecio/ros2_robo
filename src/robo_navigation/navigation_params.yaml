@@ -4,7 +4,7 @@ navigation_node:
     imu_topic: "/imu"
     cmd_vel_topic: "/model/robo/cmd_vel"
 
-    waypoints: [0.0, 0.0, -10.0, 0.0]
+    waypoints: [0.0, 0.0, -3.0, 0.0, -5.5, 0.67, -7.33, 2.5, -8.0, 5.0, -8.0, 8.0]
 
     # True => permitir que o robô se movimente
     enable_motion: true
